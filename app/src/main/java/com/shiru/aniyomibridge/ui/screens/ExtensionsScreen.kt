@@ -136,12 +136,12 @@ fun ExtensionsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "No Aniyomi Extensions Found",
+                                text = "No Aniyomi Anime Extensions Found",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "Install Aniyomi-compatible extension APKs on your device or tap + to install a local .apk file from storage. No repositories are preloaded.",
+                                text = "This bridge only loads Aniyomi anime extension APKs (Mihon/Tachiyomi manga extensions are excluded). Install an anime extension APK or tap + to pick a local .apk file. No repositories are preloaded.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

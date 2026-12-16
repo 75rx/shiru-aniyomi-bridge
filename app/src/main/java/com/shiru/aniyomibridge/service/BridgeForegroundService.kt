@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.shiru.aniyomibridge.MainActivity
@@ -43,6 +44,7 @@ class BridgeForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
     private var serverJob: Job? = null
     private var httpServer: BridgeHttpServer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -62,14 +64,18 @@ class BridgeForegroundService : Service() {
 
         val notification = buildNotification(port, extManager.getEnabledSources().size)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
+            val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            }
+            startForeground(NOTIFICATION_ID, notification, serviceType)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+
+        acquireWakeLock()
 
         serverJob?.cancel()
         serverJob = serviceScope.launch {
@@ -106,12 +112,37 @@ class BridgeForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun acquireWakeLock() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (wakeLock?.isHeld == true) return
+            val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ShiruAniyomiBridge::ServerLock").apply {
+                setReferenceCounted(false)
+                acquire(6 * 60 * 60 * 1000L)
+            }
+            wakeLock = lock
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (_: Throwable) {
+        } finally {
+            wakeLock = null
+        }
+    }
+
     private fun stopBridge() {
         serverJob?.cancel()
         serverJob = null
         val current = httpServer
         httpServer = null
         _isRunning.value = false
+        releaseWakeLock()
         if (current != null) {
             Thread {
                 try {
