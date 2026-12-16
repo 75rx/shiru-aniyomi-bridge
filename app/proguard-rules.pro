@@ -1,0 +1,3 @@
+-keep class eu.kanade.tachiyomi.** { *; }
+-keep class uy.kohesive.injekt.** { *; }
+-keep class androidx.preference.** { *; }
