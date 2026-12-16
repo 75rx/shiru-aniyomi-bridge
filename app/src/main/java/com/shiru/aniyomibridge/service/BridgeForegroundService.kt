@@ -77,12 +77,15 @@ class BridgeForegroundService : Service() {
                 httpServer?.stop()
                 val instance = BridgeHttpServer(extManager)
                 httpServer = instance
-                instance.start(port)
+                val actualPort = instance.startWithFallback(port)
+                if (actualPort != port) {
+                    prefs.setPort(actualPort)
+                }
                 _isRunning.value = true
-                _activePort.value = port
+                _activePort.value = actualPort
                 _lastError.value = null
                 val nm = getSystemService(NotificationManager::class.java)
-                nm?.notify(NOTIFICATION_ID, buildNotification(port, extManager.getEnabledSources().size))
+                nm?.notify(NOTIFICATION_ID, buildNotification(actualPort, extManager.getEnabledSources().size))
             } catch (e: Throwable) {
                 val msg = "Failed to bind loopback port $port (${e.message ?: e::class.java.simpleName})"
                 BridgeLogger.error("Service", msg)

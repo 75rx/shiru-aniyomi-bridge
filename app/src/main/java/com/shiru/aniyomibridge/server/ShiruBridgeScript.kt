@@ -52,7 +52,7 @@ object ShiruBridgeScript {
             ShiruSourceConfig(
                 id = "aniyomi-bridge",
                 name = "Aniyomi Bridge",
-                version = "1.0.1",
+                version = "1.0.2",
                 main = "$cleanBase/shiru/bridge.js",
                 update = "$cleanBase/shiru/index.json",
                 type = "torrent",

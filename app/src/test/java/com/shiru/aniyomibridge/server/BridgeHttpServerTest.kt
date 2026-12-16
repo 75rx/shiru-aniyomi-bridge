@@ -32,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URLEncoder
 
@@ -374,6 +375,32 @@ class BridgeHttpServerTest {
             }
         } finally {
             server.stop()
+        }
+    }
+
+    @Test
+    fun `startWithFallback automatically picks next free loopback port when preferred port is occupied`() {
+        val blocker = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        val occupiedPort = blocker.localPort
+        val (bridge, _) = createMockBridge()
+        val server = BridgeHttpServer(bridge) { OkHttpClient() }
+
+        try {
+            val actualPort = server.startWithFallback(occupiedPort)
+            assertTrue("Expected fallback port != $occupiedPort", actualPort != occupiedPort)
+
+            val httpClient = OkHttpClient()
+            val req = Request.Builder()
+                .url("http://127.0.0.1:$actualPort/health")
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                assertEquals(200, resp.code)
+                assertTrue(resp.body.string().contains("\"port\":$actualPort"))
+            }
+        } finally {
+            server.stop()
+            blocker.close()
         }
     }
 }

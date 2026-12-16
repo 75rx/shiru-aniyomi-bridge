@@ -70,7 +70,7 @@ class BridgePreferences(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_PORT = 8765
+        const val DEFAULT_PORT = 18765
         private const val KEY_PORT = "server_port"
         private const val KEY_AUTO_START = "auto_start_bridge"
         private const val KEY_EXT_ENABLED_PREFIX = "ext_enabled_"

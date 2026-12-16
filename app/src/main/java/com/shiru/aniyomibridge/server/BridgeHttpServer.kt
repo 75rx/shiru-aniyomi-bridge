@@ -40,7 +40,7 @@ data class HealthResponse(
     val status: String,
     val port: Int,
     val activeSources: Int,
-    val version: String = "1.0.1",
+    val version: String = "1.0.2",
 )
 
 @Serializable
@@ -57,6 +57,33 @@ class BridgeHttpServer(
     private var ipv4Server: EmbeddedServer<*, *>? = null
     private var ipv6Server: EmbeddedServer<*, *>? = null
 
+    fun startWithFallback(preferredPort: Int): Int {
+        val candidates = buildList {
+            add(preferredPort)
+            for (offset in 1..20) {
+                val p = preferredPort + offset
+                if (p <= 65535) add(p)
+            }
+            for (p in 18765..18785) {
+                if (p != preferredPort) add(p)
+            }
+        }.distinct()
+
+        for (candidate in candidates) {
+            if (isLoopbackPortAvailable(candidate)) {
+                if (candidate != preferredPort) {
+                    BridgeLogger.warn(
+                        "Server",
+                        "Port $preferredPort is already in use; falling back to port $candidate",
+                    )
+                }
+                start(candidate)
+                return candidate
+            }
+        }
+        throw IllegalStateException("No available loopback port near $preferredPort or 18765")
+    }
+
     fun start(port: Int) {
         stop()
         val primary = embeddedServer(CIO, host = "127.0.0.1", port = port) {
@@ -70,7 +97,7 @@ class BridgeHttpServer(
         ipv4Server = primary
 
         // Best-effort IPv6 loopback binding so http://localhost:<port> also resolves on ::1-first devices.
-        val secondary = if (isIpv6LoopbackSupported()) {
+        val secondary = if (isIpv6LoopbackSupported() && isIpv6PortAvailable(port)) {
             try {
                 embeddedServer(CIO, host = "::1", port = port) {
                     configureBridgeRoutes(
@@ -111,6 +138,32 @@ class BridgeHttpServer(
         internal val proxyJsonParser = Json {
             ignoreUnknownKeys = true
             explicitNulls = false
+        }
+
+        private fun isLoopbackPortAvailable(port: Int): Boolean {
+            return try {
+                val addr = java.net.InetAddress.getByName("127.0.0.1")
+                java.nio.channels.ServerSocketChannel.open().use { channel ->
+                    channel.socket().reuseAddress = true
+                    channel.bind(java.net.InetSocketAddress(addr, port))
+                    true
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        private fun isIpv6PortAvailable(port: Int): Boolean {
+            return try {
+                val addr = java.net.InetAddress.getByName("::1")
+                java.nio.channels.ServerSocketChannel.open().use { channel ->
+                    channel.socket().reuseAddress = true
+                    channel.bind(java.net.InetSocketAddress(addr, port))
+                    true
+                }
+            } catch (_: Throwable) {
+                false
+            }
         }
 
         private fun isIpv6LoopbackSupported(): Boolean {
