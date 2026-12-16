@@ -69,6 +69,17 @@ class AniyomiExtensionManagerTest {
                 name = "Unrelated"
             }
         }
+        val mangaPkg = PackageInfo().apply {
+            packageName = "eu.kanade.tachiyomi.extension.en.mangadex"
+            versionName = "1.4.2"
+            reqFeatures = arrayOf(FeatureInfo().apply { name = "tachiyomi.extension" })
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "eu.kanade.tachiyomi.extension.en.mangadex"
+                metaData = Bundle().apply {
+                    putString("tachiyomi.extension.class", ".MangaDex")
+                }
+            }
+        }
         val badLibPkg = PackageInfo().apply {
             packageName = "eu.kanade.tachiyomi.animeextension.en.old"
             versionName = "10.2"
@@ -94,11 +105,13 @@ class AniyomiExtensionManagerTest {
         }
 
         shadowPm.installPackage(unrelatedPkg)
+        shadowPm.installPackage(mangaPkg)
         shadowPm.installPackage(badLibPkg)
         shadowPm.installPackage(missingClassMetaPkg)
 
         val results = manager.scanExtensions()
         assertFalse(results.any { it.pkgName == "com.unrelated.app" })
+        assertFalse("Manga extensions must be excluded in anime-only bridge", results.any { it.pkgName == "eu.kanade.tachiyomi.extension.en.mangadex" })
 
         val oldExt = results.firstOrNull { it.pkgName == "eu.kanade.tachiyomi.animeextension.en.old" }
         assertNotNull(oldExt)

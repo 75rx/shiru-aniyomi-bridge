@@ -105,7 +105,7 @@ fun ExtensionsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Installed Extensions (${extensions.size})",
+                        text = "Installed Anime Extensions (${extensions.size})",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )

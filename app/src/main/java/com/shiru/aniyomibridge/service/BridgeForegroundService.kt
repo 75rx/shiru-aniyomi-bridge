@@ -18,14 +18,30 @@ import com.shiru.aniyomibridge.runtime.AniyomiExtensionManager
 import com.shiru.aniyomibridge.runtime.BridgeLogger
 import com.shiru.aniyomibridge.runtime.BridgePreferences
 import com.shiru.aniyomibridge.server.BridgeHttpServer
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class BridgeForegroundService : Service() {
 
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        val msg = "Bridge server error: ${throwable.message ?: throwable::class.java.simpleName}"
+        BridgeLogger.error("Service", msg)
+        _isRunning.value = false
+        _lastError.value = msg
+    }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
+    private var serverJob: Job? = null
     private var httpServer: BridgeHttpServer? = null
 
     override fun onCreate() {
@@ -55,20 +71,25 @@ class BridgeForegroundService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        try {
-            if (httpServer == null) {
-                httpServer = BridgeHttpServer(extManager)
+        serverJob?.cancel()
+        serverJob = serviceScope.launch {
+            try {
+                httpServer?.stop()
+                val instance = BridgeHttpServer(extManager)
+                httpServer = instance
+                instance.start(port)
+                _isRunning.value = true
+                _activePort.value = port
+                _lastError.value = null
+                val nm = getSystemService(NotificationManager::class.java)
+                nm?.notify(NOTIFICATION_ID, buildNotification(port, extManager.getEnabledSources().size))
+            } catch (e: Throwable) {
+                val msg = "Failed to bind loopback port $port (${e.message ?: e::class.java.simpleName})"
+                BridgeLogger.error("Service", msg)
+                _isRunning.value = false
+                _lastError.value = msg
+                stopSelf()
             }
-            httpServer?.start(port)
-            _isRunning.value = true
-            _activePort.value = port
-            _lastError.value = null
-        } catch (e: Throwable) {
-            val msg = "Failed to bind 127.0.0.1:$port (${e.message})"
-            BridgeLogger.error("Service", msg)
-            _isRunning.value = false
-            _lastError.value = msg
-            stopSelf()
         }
 
         return START_STICKY
@@ -76,15 +97,26 @@ class BridgeForegroundService : Service() {
 
     override fun onDestroy() {
         stopBridge()
+        serviceScope.cancel()
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun stopBridge() {
-        httpServer?.stop()
+        serverJob?.cancel()
+        serverJob = null
+        val current = httpServer
         httpServer = null
         _isRunning.value = false
+        if (current != null) {
+            Thread {
+                try {
+                    current.stop()
+                } catch (_: Throwable) {
+                }
+            }.start()
+        }
     }
 
     private fun ensureChannel() {
@@ -95,7 +127,7 @@ class BridgeForegroundService : Service() {
                 "Aniyomi Bridge Server",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Keeps the local 127.0.0.1 HTTP bridge active for Shiru"
+                description = "Keeps the local loopback HTTP bridge active for Shiru"
                 setShowBadge(false)
             }
             nm.createNotificationChannel(channel)
@@ -120,9 +152,9 @@ class BridgeForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_bridge)
             .setContentTitle("Shiru Aniyomi Bridge Running")
-            .setContentText("http://127.0.0.1:$port • $activeSources active source(s)")
+            .setContentText("http://localhost:$port • $activeSources anime source(s)")
             .setOngoing(true)
             .setContentIntent(openIntent)
             .addAction(0, "Stop", stopIntent)

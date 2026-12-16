@@ -1,9 +1,115 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,42 L54,28 L74,42 L74,66 L54,80 L34,66 Z M46,48 L46,60 L64,54 Z" />
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.68"
+        android:scaleY="0.68">
+
+        <!-- Outer glowing soft aura behind anime prism / play triangle -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M 76,54 L 198,128 L 76,202 Z"
+            android:strokeAlpha="0.28"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="22">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="198"
+                    android:endY="202"
+                    android:startX="76"
+                    android:startY="54"
+                    android:type="linear">
+                    <item
+                        android:color="#22D3EE"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#6366F1"
+                        android:offset="0.5" />
+                    <item
+                        android:color="#A855F7"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Stylized Anime Prism / Play Triangle (Stitch Emblem) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M 76,54 L 198,128 L 76,202 Z"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="12">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="198"
+                    android:endY="202"
+                    android:startX="76"
+                    android:startY="54"
+                    android:type="linear">
+                    <item
+                        android:color="#22D3EE"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#6366F1"
+                        android:offset="0.5" />
+                    <item
+                        android:color="#A855F7"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Inner Prism Facet Line -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M 76,54 L 134,128 L 76,202"
+            android:strokeAlpha="0.7"
+            android:strokeColor="#22D3EE"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="6" />
+
+        <!-- Twin-Node Bridge Link -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M 56,128 L 152,128"
+            android:strokeLineCap="round"
+            android:strokeWidth="9">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="152"
+                    android:endY="128"
+                    android:startX="56"
+                    android:startY="128"
+                    android:type="linear">
+                    <item
+                        android:color="#22D3EE"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#A855F7"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Left Bridge Node -->
+        <path
+            android:fillColor="#0F172A"
+            android:pathData="M 56,115 A 13,13 0 1,0 56,141 A 13,13 0 1,0 56,115 Z"
+            android:strokeColor="#22D3EE"
+            android:strokeWidth="6.5" />
+
+        <!-- Right Bridge Node -->
+        <path
+            android:fillColor="#0F172A"
+            android:pathData="M 152,115 A 13,13 0 1,0 152,141 A 13,13 0 1,0 152,115 Z"
+            android:strokeColor="#A855F7"
+            android:strokeWidth="6.5" />
+    </group>
 </vector>
