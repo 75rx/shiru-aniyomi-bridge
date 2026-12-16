@@ -35,12 +35,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.shiru.aniyomibridge.runtime.BridgePreferences
+import com.shiru.aniyomibridge.service.BridgeForegroundService
 import com.shiru.aniyomibridge.ui.BridgeViewModel
 import com.shiru.aniyomibridge.ui.screens.BridgeScreen
 import com.shiru.aniyomibridge.ui.screens.DiagnosticsScreen
 import com.shiru.aniyomibridge.ui.screens.ExtensionsScreen
 import com.shiru.aniyomibridge.ui.theme.ShiruBridgeTheme
 import kotlinx.coroutines.launch
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 class MainActivity : ComponentActivity() {
 
@@ -58,6 +62,11 @@ class MainActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        val prefs = Injekt.get<BridgePreferences>()
+        if (prefs.isAutoStartEnabled() && !BridgeForegroundService.isRunning.value) {
+            BridgeForegroundService.start(this, prefs.port.value)
         }
 
         setContent {

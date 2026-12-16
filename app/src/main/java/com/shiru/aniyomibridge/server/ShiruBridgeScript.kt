@@ -38,16 +38,23 @@ data class ShiruSourceConfig(
 )
 
 object ShiruBridgeScript {
+    private val prettyJson = Json {
+        prettyPrint = true
+        explicitNulls = false
+    }
 
-    fun buildIndexJson(port: Int): String {
-        val baseUrl = "http://127.0.0.1:$port"
+    fun buildIndexJson(
+        port: Int,
+        baseUrl: String = "http://localhost:$port",
+    ): String {
+        val cleanBase = baseUrl.trimEnd('/')
         val config = listOf(
             ShiruSourceConfig(
                 id = "aniyomi-bridge",
                 name = "Aniyomi Bridge",
-                version = "1.0.0",
-                main = "$baseUrl/shiru/bridge.js",
-                update = "$baseUrl/shiru/index.json",
+                version = "1.0.1",
+                main = "$cleanBase/shiru/bridge.js",
+                update = "$cleanBase/shiru/index.json",
                 type = "torrent",
                 speed = "moderate",
                 accuracy = "medium",
@@ -77,18 +84,24 @@ object ShiruBridgeScript {
                         key = "alwaysProxy",
                         label = "Always Proxy Streams",
                         default = JsonPrimitive(true),
-                        description = "Routes streams through 127.0.0.1 to inject Referer, User-Agent, and cookies.",
+                        description = "Routes streams through the local bridge to inject Referer, User-Agent, and cookies.",
                     ),
                 ),
             ),
         )
-        return Json { prettyPrint = true; explicitNulls = false }.encodeToString(config)
+        return prettyJson.encodeToString(config)
     }
 
-    fun buildBridgeJs(port: Int): String {
+    fun buildBridgeJs(
+        port: Int,
+        baseUrl: String = "http://localhost:$port",
+    ): String {
+        val cleanBase = baseUrl.trimEnd('/')
         val stream = ShiruBridgeScript::class.java.getResourceAsStream("/shiru_bridge.js")
             ?: error("Missing /shiru_bridge.js resource")
         val template = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        return template.replace("__BRIDGE_PORT__", port.toString())
+        return template
+            .replace("__BRIDGE_BASE_URL__", cleanBase)
+            .replace("__BRIDGE_PORT__", port.toString())
     }
 }

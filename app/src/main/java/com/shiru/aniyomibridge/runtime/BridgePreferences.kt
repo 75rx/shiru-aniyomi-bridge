@@ -27,6 +27,14 @@ class BridgePreferences(context: Context) {
         return valid
     }
 
+    fun isAutoStartEnabled(): Boolean {
+        return prefs.getBoolean(KEY_AUTO_START, true)
+    }
+
+    fun setAutoStartEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_START, enabled).apply()
+    }
+
     fun isExtensionEnabled(pkgName: String): Boolean {
         return prefs.getBoolean("$KEY_EXT_ENABLED_PREFIX$pkgName", true)
     }
@@ -64,6 +72,7 @@ class BridgePreferences(context: Context) {
     companion object {
         const val DEFAULT_PORT = 8765
         private const val KEY_PORT = "server_port"
+        private const val KEY_AUTO_START = "auto_start_bridge"
         private const val KEY_EXT_ENABLED_PREFIX = "ext_enabled_"
         private const val KEY_CUSTOM_REPOS = "custom_repo_urls"
     }

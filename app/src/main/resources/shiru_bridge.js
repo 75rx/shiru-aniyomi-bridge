@@ -1,4 +1,4 @@
-const BASE_URL = 'http://127.0.0.1:__BRIDGE_PORT__';
+const BASE_URL = '__BRIDGE_BASE_URL__';
 
 function stableHash40(input) {
   let h1 = 0x811c9dc5;
@@ -83,7 +83,7 @@ export default new class AniyomiBridgeSource {
 
   async validate() {
     try {
-      const res = await fetch(`${BASE_URL}/health`);
+      const res = await fetch(`${BASE_URL}/health`, { cache: 'no-store' });
       if (!res.ok) return false;
       const data = await res.json();
       return data?.status === 'ok';
@@ -92,15 +92,8 @@ export default new class AniyomiBridgeSource {
     }
   }
 
-  async #searchAndResolve(query, isMovie) {
-    const titles = Array.isArray(query?.titles) && query.titles.length
-      ? query.titles
-      : (query?.media?.title ? Object.values(query.media.title).filter(Boolean) : []);
-    const primaryTitle = titles[0];
-    if (!primaryTitle) return [];
-
-    const sourceIdFilter = (this.settings?.sourceId || '').trim();
-    const searchParams = new URLSearchParams({ query: primaryTitle });
+  async #searchTitle(titleText, sourceIdFilter) {
+    const searchParams = new URLSearchParams({ query: titleText });
     if (sourceIdFilter) searchParams.set('sourceId', sourceIdFilter);
 
     const searchRes = await fetch(`${BASE_URL}/search?${searchParams.toString()}`);
@@ -108,7 +101,33 @@ export default new class AniyomiBridgeSource {
       throw new Error(`Aniyomi Bridge search failed with HTTP ${searchRes.status}`);
     }
     const animeResults = await searchRes.json();
-    if (!Array.isArray(animeResults) || !animeResults.length) return [];
+    return Array.isArray(animeResults) ? animeResults : [];
+  }
+
+  async #searchAndResolve(query, isMovie) {
+    const rawTitles = Array.isArray(query?.titles) && query.titles.length
+      ? query.titles
+      : (query?.media?.title ? Object.values(query.media.title).filter(Boolean) : []);
+    const titles = [];
+    const seenNorm = new Set();
+    for (const t of rawTitles) {
+      const trimmed = String(t || '').trim();
+      if (!trimmed) continue;
+      const norm = normalizeTitle(trimmed);
+      if (!seenNorm.has(norm)) {
+        seenNorm.add(norm);
+        titles.push(trimmed);
+      }
+    }
+    if (!titles.length) return [];
+
+    const sourceIdFilter = (this.settings?.sourceId || '').trim();
+    let animeResults = [];
+    for (const candidateTitle of titles.slice(0, 3)) {
+      animeResults = await this.#searchTitle(candidateTitle, sourceIdFilter);
+      if (animeResults.length) break;
+    }
+    if (!animeResults.length) return [];
 
     const bestPerSource = new Map();
     for (const item of animeResults) {

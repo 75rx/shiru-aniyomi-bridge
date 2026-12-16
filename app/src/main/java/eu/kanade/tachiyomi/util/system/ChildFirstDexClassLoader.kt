@@ -21,10 +21,15 @@ class ChildFirstDexClassLoader(
 
     private val systemClassLoader: ClassLoader? = getSystemClassLoader()
 
-    private fun shouldDelegateToParent(name: String): Boolean {
+    internal fun shouldDelegateToParent(name: String): Boolean {
         return name.startsWith("kotlin.") ||
             name.startsWith("kotlinx.") ||
-            name.startsWith("eu.kanade.tachiyomi.") ||
+            name.startsWith("eu.kanade.tachiyomi.animesource.") ||
+            name.startsWith("eu.kanade.tachiyomi.source.") ||
+            name.startsWith("eu.kanade.tachiyomi.network.") ||
+            name.startsWith("eu.kanade.tachiyomi.util.") ||
+            name == "eu.kanade.tachiyomi.AppInfo" ||
+            name == "eu.kanade.tachiyomi.PreferenceScreen" ||
             name.startsWith("uy.kohesive.injekt.") ||
             name.startsWith("okhttp3.") ||
             name.startsWith("okio.") ||

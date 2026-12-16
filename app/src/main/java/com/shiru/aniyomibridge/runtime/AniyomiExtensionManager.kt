@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.ContextThemeWrapper
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.preference.EditTextPreference
@@ -50,15 +51,28 @@ import java.io.File
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
+interface ExtensionBridge {
+    val extensions: StateFlow<List<DiscoveredExtension>>
+    fun getEnabledSources(): List<LoadedAnimeSource>
+    suspend fun search(query: String, sourceId: Long? = null): List<NormalizedAnimeDto>
+    suspend fun getEpisodes(sourceId: Long, animeUrl: String): List<NormalizedEpisodeDto>
+    suspend fun getVideos(
+        sourceId: Long,
+        episodeUrl: String,
+        serverPort: Int,
+        baseUrl: String = "http://localhost:$serverPort",
+    ): List<NormalizedVideoDto>
+}
+
 class AniyomiExtensionManager(
     private val context: Context,
     private val prefs: BridgePreferences,
-) {
+) : ExtensionBridge {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeHttpServers = ConcurrentHashMap<Long, HttpServer>()
 
     private val _extensions = MutableStateFlow<List<DiscoveredExtension>>(emptyList())
-    val extensions: StateFlow<List<DiscoveredExtension>> = _extensions.asStateFlow()
+    override val extensions: StateFlow<List<DiscoveredExtension>> = _extensions.asStateFlow()
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -108,6 +122,11 @@ class AniyomiExtensionManager(
         }
     }
 
+    @VisibleForTesting
+    internal fun setExtensionsForTest(list: List<DiscoveredExtension>) {
+        _extensions.value = list
+    }
+
     fun onPackageChanged(pkgName: String?, action: String?) {
         BridgeLogger.info(TAG, "Package event $action for ${pkgName ?: "unknown"}; rescanning...")
         scanExtensionsAsync()
@@ -121,7 +140,7 @@ class AniyomiExtensionManager(
         BridgeLogger.info(TAG, "${if (enabled) "Enabled" else "Disabled"} extension $pkgName")
     }
 
-    fun getEnabledSources(): List<LoadedAnimeSource> {
+    override fun getEnabledSources(): List<LoadedAnimeSource> {
         return _extensions.value
             .filter { it.isEnabled && it.errorMessage == null }
             .flatMap { it.sources }
@@ -135,7 +154,7 @@ class AniyomiExtensionManager(
             ?: _extensions.value.flatMap { it.sources }.firstOrNull { it.id == sourceId }
     }
 
-    suspend fun search(query: String, sourceId: Long? = null): List<NormalizedAnimeDto> =
+    override suspend fun search(query: String, sourceId: Long?): List<NormalizedAnimeDto> =
         withContext(Dispatchers.IO) {
             val targets = if (sourceId != null) {
                 listOfNotNull(findSource(sourceId))
@@ -180,7 +199,7 @@ class AniyomiExtensionManager(
             }
         }
 
-    suspend fun getEpisodes(sourceId: Long, animeUrl: String): List<NormalizedEpisodeDto> =
+    override suspend fun getEpisodes(sourceId: Long, animeUrl: String): List<NormalizedEpisodeDto> =
         withContext(Dispatchers.IO) {
             val loaded = findSource(sourceId)
                 ?: throw IllegalArgumentException("Source $sourceId not found")
@@ -207,17 +226,18 @@ class AniyomiExtensionManager(
             }
         }
 
-    suspend fun getVideos(
+    override suspend fun getVideos(
         sourceId: Long,
         episodeUrl: String,
         serverPort: Int,
+        baseUrl: String,
     ): List<NormalizedVideoDto> = withContext(Dispatchers.IO) {
         val loaded = findSource(sourceId)
             ?: throw IllegalArgumentException("Source $sourceId not found")
         val src = loaded.source
-        val baseUrl = (src as? AnimeHttpSource)?.baseUrl
+        val sourceBaseUrl = (src as? AnimeHttpSource)?.baseUrl
         val episode = SEpisode.create().apply {
-            url = normalizeMediaUrl(episodeUrl, baseUrl)
+            url = normalizeMediaUrl(episodeUrl, sourceBaseUrl)
         }
 
         val rawVideos = fetchRawVideos(src, episode)
@@ -258,7 +278,8 @@ class AniyomiExtensionManager(
 
             val encodedUrl = URLEncoder.encode(video.videoUrl, "UTF-8")
             val encodedHeaders = URLEncoder.encode(Json.encodeToString(headerMap), "UTF-8")
-            val proxyUrl = "http://127.0.0.1:$serverPort/proxy?url=$encodedUrl&headers=$encodedHeaders"
+            val cleanBase = baseUrl.trimEnd('/')
+            val proxyUrl = "$cleanBase/proxy?url=$encodedUrl&headers=$encodedHeaders"
 
             NormalizedVideoDto(
                 sourceId = loaded.id.toString(),

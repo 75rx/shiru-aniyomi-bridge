@@ -63,7 +63,8 @@ fun BridgeScreen(
     val clipboard = LocalClipboardManager.current
     var portField by remember(configuredPort) { mutableStateOf(configuredPort.toString()) }
     val displayPort = if (isRunning) activePort else configuredPort
-    val shiruUrl = "http://127.0.0.1:$displayPort/shiru/index.json"
+    val shiruUrl = "http://localhost:$displayPort/shiru/index.json"
+    val fallbackUrl = "http://127.0.0.1:$displayPort/shiru/index.json"
 
     Column(
         modifier = Modifier
@@ -96,7 +97,7 @@ fun BridgeScreen(
                         )
                         Text(
                             text = if (isRunning) {
-                                "Listening on 127.0.0.1:$activePort"
+                                "Listening on localhost / 127.0.0.1 port $activePort"
                             } else {
                                 "Foreground bridge service is stopped"
                             },
@@ -213,15 +214,27 @@ fun BridgeScreen(
                     Text("Copy Shiru Extension URL")
                 }
 
+                FilledTonalButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(fallbackUrl))
+                        onShowMessage("Copied loopback IP URL ($fallbackUrl)")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Copy Fallback IP URL ($fallbackUrl)")
+                }
+
                 Text(
                     text = "3-Step Shiru Setup",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("1. Start the Local Runtime Bridge toggle above.", style = MaterialTheme.typography.bodySmall)
+                    Text("1. Keep Local Runtime Bridge RUNNING above.", style = MaterialTheme.typography.bodySmall)
                     Text("2. Copy the URL above, then open Shiru → Settings → Extensions → Sources.", style = MaterialTheme.typography.bodySmall)
-                    Text("3. Paste the URL, add the source, and enable \"Aniyomi Bridge\" in Shiru's Extensions tab.", style = MaterialTheme.typography.bodySmall)
+                    Text("3. Paste the URL, tap Add Source, and enable \"Aniyomi Bridge\" in Shiru's Extensions tab.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

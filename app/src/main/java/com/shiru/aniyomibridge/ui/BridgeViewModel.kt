@@ -101,6 +101,7 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleServer(start: Boolean) {
+        prefs.setAutoStartEnabled(start)
         val ctx = getApplication<Application>()
         if (start) {
             BridgeForegroundService.start(ctx, configuredPort.value)
